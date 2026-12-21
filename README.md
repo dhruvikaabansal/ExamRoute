@@ -26,13 +26,11 @@ Runs end-to-end with only a MongoDB connection string and a JWT secret. Payments
 - [Environment variables](#environment-variables)
 - [Deployment](#deployment)
 
-Companion documents: [`docs/PROJECT-BRIEF.md`](docs/PROJECT-BRIEF.md) is the complete brief — architecture, every decision, and an interview script with likely questions. [`docs/TALKING-POINTS.md`](docs/TALKING-POINTS.md) covers defending specific choices, and [`docs/LAUNCH.md`](docs/LAUNCH.md) is the deploy and demo checklist.
-
 ---
 
 ## What it does
 
-**Sign in with Google, or look around as a guest.** The ID token Google returns is verified server-side against our client id and exchanged for our own JWT, so every downstream route checks one kind of token and a Google outage cannot invalidate a session already in progress. New to JWT? See [`docs/JWT.md`](docs/JWT.md).
+**Sign in with Google, or look around as a guest.** The ID token Google returns is verified server-side against our client id and exchanged for our own JWT, so every downstream route checks one kind of token and a Google outage cannot invalidate a session already in progress.
 
 Alongside it, one button mints a throwaway student account with no sign-up at all — because most people opening a link like this are evaluating it, and asking a stranger for their Google account before showing them anything is a real cost. Each visitor gets their own fresh identity rather than a shared login, so nobody sees anyone else's bookings or cancels a seat someone was mid-way through paying for. The role is hard-coded to `student`, so nothing about `ADMIN_EMAIL` can promote one by accident, and the whole endpoint is off with `ENABLE_DEMO_LOGIN=false`.
 
