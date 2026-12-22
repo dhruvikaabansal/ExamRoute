@@ -77,6 +77,10 @@ const stops = cities.flatMap((c) => [
   },
 ]);
 
+/** The calendar year of an instant in India, e.g. "2027". */
+const formatIstYear = (date) =>
+  new Intl.DateTimeFormat('en-IN', { year: 'numeric', timeZone: 'Asia/Kolkata' }).format(date);
+
 /** Builds one sitting: exam start, gate close 30 min before, reporting 2h before. */
 function makeSession(examId, day, { startHour, startMinute = 0, shiftLabel, subject }) {
   const examStart = atIst(day, startHour, startMinute);
@@ -117,11 +121,14 @@ async function seed() {
    * booking deadline sits a realistic few days before its own first sitting
    * rather than all sharing one arbitrary date.
    *
+   * `{year}` in a name is filled in from the exam's own first sitting, so a
+   * reseed never leaves last year's label on this year's dates.
+   *
    * `JEE` keeps its code because the demo seed looks it up by name.
    */
   const EXAM_PLAN = [
     {
-      name: 'JEE Main 2026 - Session 1',
+      name: 'JEE Main {year} - Session 1',
       code: 'JEE',
       description: 'Engineering entrance. Three days, two shifts per day.',
       multiShift: true,
@@ -133,7 +140,7 @@ async function seed() {
       ],
     },
     {
-      name: 'JEE Main 2026 - Session 2',
+      name: 'JEE Main {year} - Session 2',
       code: 'JEE2',
       description: 'The April attempt. Candidates may sit both sessions; the better score counts.',
       multiShift: true,
@@ -145,7 +152,7 @@ async function seed() {
       ],
     },
     {
-      name: 'JEE Advanced 2026',
+      name: 'JEE Advanced {year}',
       code: 'JEEADV',
       description: 'For candidates who clear JEE Main. Two compulsory papers on one day.',
       multiShift: true,
@@ -157,7 +164,7 @@ async function seed() {
       ],
     },
     {
-      name: 'NEET UG 2026',
+      name: 'NEET UG {year}',
       code: 'NEET',
       description: 'Medical entrance. A single afternoon sitting, nationwide.',
       multiShift: false,
@@ -166,7 +173,7 @@ async function seed() {
       shifts: [{ startHour: 14, shiftLabel: 'Single Shift (2 PM - 5 PM)' }],
     },
     {
-      name: 'CUET UG 2026',
+      name: 'CUET UG {year}',
       code: 'CUET',
       description: 'Central university admissions. Subject-wise shifts across three days.',
       multiShift: true,
@@ -186,7 +193,7 @@ async function seed() {
       ],
     },
     {
-      name: 'REET 2026 - Level 2',
+      name: 'REET {year} - Level 2',
       code: 'REET',
       description:
         'Rajasthan Eligibility Examination for Teachers. Two shifts on a single day.',
@@ -199,7 +206,7 @@ async function seed() {
       ],
     },
     {
-      name: 'RPSC RAS 2026 - Prelims',
+      name: 'RPSC RAS {year} - Prelims',
       code: 'RAS',
       description: 'Rajasthan Administrative Services preliminary paper. One afternoon shift.',
       multiShift: false,
@@ -208,7 +215,7 @@ async function seed() {
       shifts: [{ startHour: 11, shiftLabel: 'Prelims (11 AM - 2 PM)' }],
     },
     {
-      name: 'CLAT 2026',
+      name: 'CLAT {year}',
       code: 'CLAT',
       description: 'Common Law Admission Test. A single afternoon paper.',
       multiShift: false,
@@ -226,9 +233,11 @@ async function seed() {
     // Booking closes a few days before the exam, not on some shared date:
     // each exam's window is its own.
     const examDeadline = addDays(firstDay, -4);
+    const year = formatIstYear(firstDay);
+    const name = plan.name.replace('{year}', year);
 
     const exam = await Exam.create({
-      name: plan.name,
+      name,
       code: plan.code,
       state: 'Rajasthan',
       description: plan.description,
@@ -253,7 +262,7 @@ async function seed() {
     }
 
     allSessions.push(...sessions);
-    summary.push({ name: plan.name, count: sessions.length, first: sessions[0].examStart });
+    summary.push({ name, count: sessions.length, first: sessions[0].examStart });
   }
 
   await ExamSession.insertMany(allSessions);

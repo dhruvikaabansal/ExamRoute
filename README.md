@@ -131,8 +131,7 @@ ExamRoute/
 │       │   ├── clustering.js     # k-means + sweep, chosen by measured cost
 │       │   ├── stopService.js    # geofenced $near stop assignment
 │       │   ├── mapsService.js    # Directions, with a 2-opt/Or-opt offline router
-│       │   ├── paymentGateway.js # one place that decides if payments are real
-│       │   └── mailer.js
+│       │   └── paymentGateway.js # one place that decides if payments are real
 │       ├── utils/                # time (IST), validate, fare, refundPolicy,
 │       │                         # apiError, asyncHandler
 │       └── seed/
@@ -283,7 +282,7 @@ The fix would be to weight the cost function by passenger-minutes rather than bu
 
 **We store no credentials.** Sign-in is Google only, and a Google ID token is verified against our own client id before it is exchanged for our JWT — the audience check matters, because a token minted for any other application would otherwise be accepted here, and those tokens are handed to every site a user signs into. Nothing on a user record is secret. The strongest thing you can say about a password database is that you do not have one.
 
-**Payments are verified server-side.** The Razorpay signature is recomputed with an HMAC and compared in constant time, and the order id must be the one issued for that specific booking — a signature Razorpay genuinely produced for a *different* order must not settle this one, or a single real payment could be replayed across every seat an attacker owns. Trusting the browser's "payment succeeded" callback would make the payment step decorative. Simulated confirmation is refused outside development, with no override.
+**Payments are verified server-side.** The Razorpay signature is recomputed with an HMAC and compared in constant time, and the order id must be the one issued for that specific booking — a signature Razorpay genuinely produced for a *different* order must not settle this one, or a single real payment could be replayed across every seat an attacker owns. A booking with no order at all is refused for the same reason, and a unique index means one payment id can only ever settle one booking. A signed Razorpay webhook confirms the seat if the student closes the tab before returning. Trusting the browser's "payment succeeded" callback would make the payment step decorative. Simulated confirmation is refused outside development, with no override.
 
 **Input is validated before it reaches the database.** Coordinates must be a well-formed `[lng, lat]` pair inside India — unchecked coordinates are really an unchecked price, since fare is derived from distance, and they previously allowed `NaN` to be persisted. Ids are validated before querying, so a malformed id is a 400 rather than a cast error.
 
@@ -334,6 +333,7 @@ Only `MONGO_URI` and `JWT_SECRET` are required — the server refuses to start w
 |---|---|
 | `GOOGLE_MAPS_API_KEY` | Straight-line distance estimates and nearest-neighbour stop ordering |
 | `RAZORPAY_KEY_ID/SECRET` | Mock payment flow **in development only** — required in production |
+| `RAZORPAY_WEBHOOK_SECRET` | Payments are confirmed only when the browser returns from checkout |
 | `GOOGLE_CLIENT_ID` | Sign-in is refused — Google is the only real account path |
 
 The policy numbers all live in the environment, because they are business decisions rather than constants:

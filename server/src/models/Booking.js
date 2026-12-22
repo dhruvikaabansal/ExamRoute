@@ -120,4 +120,14 @@ bookingSchema.index({ homeLocation: '2dsphere' });
 // one booking per student per session
 bookingSchema.index({ user: 1, session: 1 }, { unique: true });
 
+// One Razorpay payment settles at most one booking. The controller checks this
+// too; the index is what makes it hold when two requests race. Partial, because
+// an unpaid booking has no payment id and those must not collide with each other.
+bookingSchema.index(
+  { razorpayPaymentId: 1 },
+  { unique: true, partialFilterExpression: { razorpayPaymentId: { $type: 'string' } } }
+);
+// The webhook looks a booking up by the order it was created for.
+bookingSchema.index({ razorpayOrderId: 1 }, { sparse: true });
+
 export default mongoose.model('Booking', bookingSchema);

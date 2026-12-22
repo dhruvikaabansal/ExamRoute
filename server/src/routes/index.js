@@ -60,6 +60,8 @@ router.get('/bookings/:id/bus-location', protect, bookings.busLocation);
 // ------------------------------------------------------------ payments
 router.post('/payments/order', protect, payments.createOrder);
 router.post('/payments/verify', protect, payments.verifyPayment);
+// No login: Razorpay calls this, and proves it with a signature.
+router.post('/payments/webhook', payments.razorpayWebhook);
 router.post('/payments/mock-confirm', protect, payments.mockConfirm);
 
 // -------------------------------------------------- tickets (QR boarding)

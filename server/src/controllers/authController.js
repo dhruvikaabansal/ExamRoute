@@ -31,7 +31,7 @@ const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 // A JWT is just a signed statement that "this is user X". We sign it with
 // JWT_SECRET; the client returns it on every request and our middleware
-// verifies the signature to know who is calling. See docs/JWT.md.
+// verifies the signature to know who is calling.
 function signToken(user) {
   return jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',

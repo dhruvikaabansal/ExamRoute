@@ -33,6 +33,9 @@ export function createApp() {
       credentials: true,
     })
   );
+  // Razorpay signs the exact bytes it sends, so this one route must see them
+  // unparsed. It has to be registered before the JSON parser below.
+  app.use('/api/payments/webhook', express.raw({ type: '*/*', limit: '100kb' }));
   app.use(express.json({ limit: '100kb' }));
   app.use(globalLimiter);
 

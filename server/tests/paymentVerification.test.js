@@ -200,4 +200,95 @@ describe.skipIf(!dbReady)('Razorpay signature verification', () => {
 
     expect(res.status).toBe(400);
   });
+
+  /*
+    A booking that never reached checkout has no order id, and the order check
+    used to be skipped when there was nothing to compare against. So one real
+    payment could be replayed onto every such booking.
+  */
+  it('refuses to replay a payment onto a booking that has no order', async () => {
+    const paid = await pendingBooking('order_replay_1');
+    const details = {
+      razorpay_order_id: 'order_replay_1',
+      razorpay_payment_id: 'pay_replay_1',
+      razorpay_signature: sign('order_replay_1', 'pay_replay_1'),
+    };
+    const first = await verify(paid.user, { bookingId: String(paid.booking._id), ...details });
+    expect(first.status).toBe(200);
+
+    const { user, booking } = await pendingBooking(null);
+    const res = await verify(user, { bookingId: String(booking._id), ...details });
+
+    expect(res.status).toBe(400);
+    expect((await Booking.findById(booking._id)).status).toBe('pending');
+  });
+
+  it('lets one payment id settle only one booking, even with matching orders', async () => {
+    const a = await pendingBooking('order_shared');
+    const b = await pendingBooking('order_shared');
+    const details = {
+      razorpay_order_id: 'order_shared',
+      razorpay_payment_id: 'pay_shared',
+      razorpay_signature: sign('order_shared', 'pay_shared'),
+    };
+    expect((await verify(a.user, { bookingId: String(a.booking._id), ...details })).status).toBe(200);
+    expect((await verify(b.user, { bookingId: String(b.booking._id), ...details })).status).toBe(409);
+  });
+});
+
+describe.skipIf(!dbReady)('Razorpay webhook', () => {
+  const HOOK_SECRET = 'webhook_secret_for_tests';
+  beforeEach(() => {
+    process.env.RAZORPAY_WEBHOOK_SECRET = HOOK_SECRET;
+  });
+  afterAll(() => {
+    delete process.env.RAZORPAY_WEBHOOK_SECRET;
+  });
+
+  const captured = (orderId, paymentId, amount) =>
+    JSON.stringify({
+      event: 'payment.captured',
+      payload: { payment: { entity: { id: paymentId, order_id: orderId, amount } } },
+    });
+  const post = (body, signature) =>
+    request(app)
+      .post('/api/payments/webhook')
+      .set('Content-Type', 'application/json')
+      .set(
+        'X-Razorpay-Signature',
+        signature ?? crypto.createHmac('sha256', HOOK_SECRET).update(body).digest('hex')
+      )
+      .send(body);
+
+  it('confirms a booking whose student never came back from checkout', async () => {
+    const { user, booking } = await pendingBooking('order_hook_1');
+    const body = captured('order_hook_1', 'pay_hook_1', booking.fare * 100);
+
+    expect((await post(body)).body.action).toBe('settled');
+    expect((await Booking.findById(booking._id)).status).toBe('paid');
+
+    // Razorpay retries, and the browser may still report the same payment.
+    expect((await post(body)).body.action).toBe('already_settled');
+    const late = await verify(user, {
+      bookingId: String(booking._id),
+      razorpay_order_id: 'order_hook_1',
+      razorpay_payment_id: 'pay_hook_1',
+      razorpay_signature: sign('order_hook_1', 'pay_hook_1'),
+    });
+    expect(late.status).toBe(200);
+  });
+
+  it('refuses a forged signature', async () => {
+    const { booking } = await pendingBooking('order_hook_2');
+    const body = captured('order_hook_2', 'pay_hook_2', booking.fare * 100);
+    expect((await post(body, 'f'.repeat(64))).status).toBe(400);
+    expect((await Booking.findById(booking._id)).status).toBe('pending');
+  });
+
+  it('does not settle a booking when the amount is wrong', async () => {
+    const { booking } = await pendingBooking('order_hook_3');
+    const res = await post(captured('order_hook_3', 'pay_hook_3', 100));
+    expect(res.body.action).toBe('amount_mismatch');
+    expect((await Booking.findById(booking._id)).status).toBe('pending');
+  });
 });
